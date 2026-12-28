@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.6 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.7 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -406,15 +406,6 @@
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', 0.8);
   }
-  // Sichtbarer Teil des Kamerabilds (object-fit: cover schneidet den Rest ab)
-  function thumbVisible(v) {
-    const scale = Math.max(v.clientWidth / v.videoWidth, v.clientHeight / v.videoHeight);
-    const w = v.clientWidth / scale, h = v.clientHeight / scale;
-    const c = document.createElement('canvas');
-    c.width = Math.round(w); c.height = Math.round(h);
-    c.getContext('2d').drawImage(v, (v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h, 0, 0, c.width, c.height);
-    return thumb(c, c.width, c.height);
-  }
   async function setCover(id, data) {
     const b = books.get(id);
     if (!b || b.deleted) return;
@@ -422,20 +413,29 @@
     say('Cover gespeichert: ' + (b.title || b.isbn), 'ok');
     navigator.vibrate?.(40);
   }
-  // Bei laufender Kamera direkt aus dem Bild, sonst über die Foto-App
-  let shotTarget = '';
+  // Wie beim Buch in der Liste: Foto mit der Kamera-App, dort ist der Ausschnitt frei wählbar
+  let shotTarget = '', resume = false;
   $('shotBtn').addEventListener('click', () => {
-    const v = $('video');
-    if (stream && v.videoWidth) return setCover(lastId, thumbVisible(v));
     shotTarget = lastId;
+    resume = !!stream;
+    stopCamera();
+    $('shotFile').value = '';
     $('shotFile').click();
   });
+  // Danach läuft das Scannen weiter, ohne dasselbe Buch sofort erneut zu melden
+  async function resumeScan() {
+    if (!resume) return;
+    resume = false;
+    lastSeen = Date.now();
+    await startCamera();
+  }
+  $('shotFile').addEventListener('cancel', resumeScan);
   $('shotFile').addEventListener('change', async e => {
     const file = e.target.files[0];
+    await resumeScan();
     if (!file) return;
     const bmp = await createImageBitmap(file);
     await setCover(shotTarget, thumb(bmp, bmp.width, bmp.height));
-    e.target.value = '';
   });
   $('undoBtn').addEventListener('click', async () => {
     if (moved && moved.id === lastId) {
@@ -480,10 +480,10 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.6_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.7_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.6', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.6_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.7', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.7_${stamp()}.json`, 'application/json');
     try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
     remind();
   });
