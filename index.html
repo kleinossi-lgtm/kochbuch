@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kochbuch-Verzeichnis v1.8 -->
+<!-- Kochbuch-Verzeichnis v1.9 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -10,10 +10,10 @@
 <title>Kochbuch-Verzeichnis</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=1.8">
+<link rel="stylesheet" href="app.css?v=1.9">
 </head>
 <body>
-<header><h1>Kochbücher <small>v1.8</small></h1><span id="count"></span></header>
+<header><h1>Kochbücher <small>v1.9</small></h1><span id="count"></span></header>
 <nav>
   <button data-tab="scan" class="active">Scannen</button>
   <button data-tab="list">Liste</button>
@@ -31,13 +31,14 @@
     <button id="ocrBtn" disabled>ISBN-Text lesen</button>
     <button id="torchBtn" hidden aria-pressed="false">Licht</button>
   </div>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <div id="candidates"></div>
+  <h2 id="lastTitle" hidden>Zuletzt eingetragen</h2>
+  <div id="last"></div>
   <div id="lastActions" class="row" hidden>
     <button type="button" id="shotBtn">Cover aufnehmen</button>
     <button type="button" id="undoBtn">Rückgängig</button>
   </div>
-  <div id="msg" role="status" aria-live="polite"></div>
-  <div id="candidates"></div>
-  <div id="last"></div>
   <input id="shotFile" type="file" accept="image/*" capture="environment" hidden>
   <details id="manual">
     <summary>Ohne Kamera / ohne ISBN</summary>
@@ -73,7 +74,7 @@
   <button id="exportBtn" class="primary">Sicherungsdatei exportieren</button>
   <label class="btn">Sicherungsdatei importieren<input id="importFile" type="file" accept=".json,application/json" hidden></label>
   <div id="backupMsg" role="status"></div>
-  <p class="small">Version 1.8 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek, Open Library und (für Cover) Google Books gesendet. Die Texterkennung läuft auf dem Gerät.</p>
+  <p class="small">Version 1.9 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek, Open Library und (für Cover) Google Books gesendet. Die Texterkennung läuft auf dem Gerät.</p>
 </section>
 </main>
 
@@ -98,7 +99,7 @@
 </dialog>
 
 <script src="vendor/tesseract.min.js"></script>
-<script src="lib.js?v=1.8"></script>
-<script src="app.js?v=1.8"></script>
+<script src="lib.js?v=1.9"></script>
+<script src="app.js?v=1.9"></script>
 </body>
 </html>

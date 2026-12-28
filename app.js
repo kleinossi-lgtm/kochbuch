@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.8 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.9 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -135,8 +135,7 @@
     const b = books.get(id);
     if (!b || b.deleted) return;
     const n = { ...b, ...values, mod: Date.now() };
-    await save([n]);
-    showLast(n);
+    await save([n]); // zeichnet neu; das „letzte Buch“ bleibt, wie es ist
   }
   const retry = () => active().filter(b => b.isbn && b.status !== 'ok').forEach(b => enqueue(b.id));
 
@@ -263,6 +262,8 @@
   // ---- Texterkennung ----
   let worker;
   async function readText(source) {
+    lastId = '';
+    renderLast();
     say('Text wird gelesen …');
     $('candidates').replaceChildren();
     try {
@@ -331,6 +332,7 @@
     const show = !!b && !b.deleted;
     $('last').replaceChildren(...(show ? [row(b, 'div')] : []));
     $('lastActions').hidden = !show;
+    $('lastTitle').hidden = !show;
     $('undoBtn').hidden = lastId !== undoId && lastId !== moved?.id;
   }
   // Ab 25 geänderten Büchern seit der letzten Sicherung erinnern
@@ -494,10 +496,10 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.8_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.9_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.8', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.8_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.9', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.9_${stamp()}.json`, 'application/json');
     try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
     remind();
   });
