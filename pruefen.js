@@ -1,0 +1,34 @@
+// Kochbuch-Verzeichnis v1.0 – Prüfskript: node pruefen.js (nur erfundene Daten)
+const assert = require('assert'), fs = require('fs'), L = require('./lib.js');
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+t('ISBN-10 wird zu ISBN-13 und zurück', () => {
+  assert.strictEqual(L.normalize('0-306-40615-2'), '9780306406157');
+  assert.strictEqual(L.to10('9780306406157'), '0306406152');
+  assert.strictEqual(L.normalize('3-12345-678-1'), '9783123456787');
+  assert.strictEqual(L.normalize('080442957X'), '9780804429573');
+});
+t('falsche Prüfziffer und Warencodes werden abgelehnt', () => {
+  for (const s of ['9780306406158', '0306406153', '4006381333931', '', 'abc']) assert.strictEqual(L.normalize(s), '');
+  assert.strictEqual(L.to10('9791234567896'), '');
+});
+t('ISBN aus erkanntem Text', () => {
+  assert.deepStrictEqual(L.findIsbns('Druck 2020\nISBN 978-0-306-40615-7\n'), ['9780306406157']);
+  assert.deepStrictEqual(L.findIsbns('ISBN-13: 978 0 306 4O615 7'), ['9780306406157']);
+  assert.deepStrictEqual(L.findIsbns('ISBN-10: 0-8044-2957-X'), ['9780804429573']);
+  assert.deepStrictEqual(L.findIsbns('Tel. 030 1234567, 2. Auflage'), []);
+});
+t('Zusammenführen ohne Doppelte, Löschen bleibt', () => {
+  const a = [{ id: '1', isbn: '9780306406157', mod: 5, title: 'Alt', cover: 'x' }];
+  const r = L.merge(a, [{ id: '2', isbn: '9780306406157', mod: 9, title: 'Neu', cover: '' }, { id: '3', isbn: '', mod: 1, title: 'Ohne' }]);
+  assert.deepStrictEqual([r.added, r.updated, r.changed[0].id, r.changed[0].cover], [1, 1, '1', 'x']);
+  assert.strictEqual(L.merge([{ id: '1', mod: 9, deleted: true }], [{ id: '1', mod: 5 }]).changed.length, 0);
+});
+t('Excel-Datei ist ein ZIP mit ISBN als Text', () => {
+  const x = Buffer.from(L.xlsx(L.excelRows([{ title: 'Suppen & <Eintöpfe>', isbn: '9780306406157' }]), [1, 1, 1, 1, 1, 1, 1, 1]));
+  assert.strictEqual(x.readUInt32LE(0), 0x04034b50);
+  assert(x.includes('Suppen &amp; &lt;Eintöpfe&gt;') && x.includes('t="inlineStr"'));
+});
+t('alle Offline-Dateien sind vorhanden', () => {
+  for (const f of fs.readFileSync('sw.js', 'utf8').match(/const FILES = \[(.*)\]/)[1].match(/'[^']+'/g)) assert(fs.existsSync(f.slice(1, -1)), f);
+});
+console.log(n + ' Prüfungen bestanden');

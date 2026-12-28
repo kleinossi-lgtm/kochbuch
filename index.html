@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<!-- Kochbuch-Verzeichnis v1.0 -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob: https://covers.openlibrary.org https://archive.org https://*.archive.org; connect-src 'self' data: blob: https://services.dnb.de https://openlibrary.org https://covers.openlibrary.org https://archive.org https://*.archive.org">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#7a2e1d">
+<title>Kochbuch-Verzeichnis</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header><h1>Kochbücher</h1><span id="count"></span></header>
+<nav>
+  <button data-tab="scan" class="active">Scannen</button>
+  <button data-tab="list">Liste</button>
+  <button data-tab="backup">Export</button>
+</nav>
+
+<main>
+<section id="tab-scan">
+  <div id="viewer"><video id="video" playsinline muted></video><div id="frame"></div></div>
+  <div class="row">
+    <button id="camBtn" class="primary">Kamera starten</button>
+    <button id="ocrBtn" disabled>ISBN-Text lesen</button>
+  </div>
+  <div id="msg" role="status" aria-live="polite"></div>
+  <div id="candidates"></div>
+  <div id="last"></div>
+  <details>
+    <summary>Ohne Kamera / ohne ISBN</summary>
+    <form id="isbnForm" class="row">
+      <input id="isbnInput" inputmode="text" placeholder="ISBN eintippen" autocomplete="off">
+      <button>Hinzufügen</button>
+    </form>
+    <label class="btn">Foto vom Impressum wählen<input id="ocrFile" type="file" accept="image/*" capture="environment" hidden></label>
+    <form id="titleForm" class="row">
+      <input id="titleInput" placeholder="Titel (und Autor) suchen" autocomplete="off">
+      <button>Suchen</button>
+    </form>
+    <div id="titleHits"></div>
+    <button id="manualBtn">Buch von Hand eintragen</button>
+  </details>
+</section>
+
+<section id="tab-list" hidden>
+  <input id="search" type="search" placeholder="Suchen: Titel, Autor, Verlag, Jahr, ISBN">
+  <label class="check"><input id="todoOnly" type="checkbox"> Nur Nacharbeiten (<span id="todoCount">0</span>)</label>
+  <button id="retryBtn" hidden>Offene Bücher erneut suchen</button>
+  <ul id="books"></ul>
+</section>
+
+<section id="tab-backup" hidden>
+  <h2>Excel</h2>
+  <button id="xlsxBtn" class="primary">Excel-Datei exportieren</button>
+  <h2>Übertragen und sichern</h2>
+  <p>Die Sicherungsdatei enthält alle Bücher samt eigener Fotos. Auf dem anderen Gerät importieren; doppelte Einträge entstehen nicht.</p>
+  <button id="exportBtn" class="primary">Sicherungsdatei exportieren</button>
+  <label class="btn">Sicherungsdatei importieren<input id="importFile" type="file" accept=".json,application/json" hidden></label>
+  <div id="backupMsg" role="status"></div>
+  <p class="small">Version 1.0 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek und Open Library gesendet. Die Texterkennung läuft auf dem Gerät.</p>
+</section>
+</main>
+
+<dialog id="edit">
+  <form id="editForm" method="dialog">
+    <label>Titel <input name="title" required></label>
+    <label>Untertitel <input name="subtitle"></label>
+    <label>Autor <input name="author"></label>
+    <label>Verlag <input name="publisher"></label>
+    <label>Jahr <input name="year" inputmode="numeric" maxlength="4"></label>
+    <label>ISBN <input name="isbn"></label>
+    <div id="editError"></div>
+    <label class="btn">Cover fotografieren<input id="coverFile" type="file" accept="image/*" capture="environment" hidden></label>
+    <img id="editCover" alt="" hidden>
+    <div class="row">
+      <button value="save" class="primary">Speichern</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
+      <button value="delete" formnovalidate class="danger">Löschen</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="vendor/tesseract.min.js"></script>
+<script src="lib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
