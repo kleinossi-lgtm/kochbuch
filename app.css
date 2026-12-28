@@ -1,10 +1,10 @@
-/* Kochbuch-Verzeichnis v1.5 */
+/* Kochbuch-Verzeichnis v1.6 */
 :root{color-scheme:light dark;--accent:#7a2e1d;--line:#8886}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font:17px/1.4 system-ui,sans-serif;background:Canvas;color:CanvasText}
 header{background:var(--accent);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;justify-content:space-between;align-items:baseline}
-h1{margin:0;font-size:1.25rem}h2{font-size:1.05rem}
+h1{margin:0;font-size:1.25rem}h2{font-size:1.05rem}h1 small{font-size:.75rem;font-weight:400;opacity:.8}
 nav{display:flex;position:sticky;top:0;background:Canvas;z-index:2;border-bottom:1px solid var(--line)}
 nav button{flex:1;border:0;border-radius:0;background:none;border-bottom:3px solid transparent;margin:0}
 nav button.active{border-bottom-color:var(--accent);font-weight:700}
@@ -16,8 +16,8 @@ button:disabled{opacity:.5}
 .danger{color:#c0261c}
 input:not([type=checkbox]),select{width:100%;background:Field;color:FieldText}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
-#viewer{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-height:45vh;width:100%}
-video{width:100%;height:100%;object-fit:contain}
+#viewer{position:relative;background:#000;border-radius:12px;overflow:hidden;height:48vh;width:100%}
+video{width:100%;height:100%;object-fit:cover}
 #frame{position:absolute;inset:30% 10%;border:3px solid #fff9;border-radius:8px}
 #msg{min-height:1.4em;font-weight:700;text-align:center;margin:6px 0}
 #msg.ok{color:#188038}#msg.warn{color:#c26a00}

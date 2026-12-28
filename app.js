@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.5 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.6 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -406,6 +406,15 @@
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', 0.8);
   }
+  // Sichtbarer Teil des Kamerabilds (object-fit: cover schneidet den Rest ab)
+  function thumbVisible(v) {
+    const scale = Math.max(v.clientWidth / v.videoWidth, v.clientHeight / v.videoHeight);
+    const w = v.clientWidth / scale, h = v.clientHeight / scale;
+    const c = document.createElement('canvas');
+    c.width = Math.round(w); c.height = Math.round(h);
+    c.getContext('2d').drawImage(v, (v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h, 0, 0, c.width, c.height);
+    return thumb(c, c.width, c.height);
+  }
   async function setCover(id, data) {
     const b = books.get(id);
     if (!b || b.deleted) return;
@@ -417,7 +426,7 @@
   let shotTarget = '';
   $('shotBtn').addEventListener('click', () => {
     const v = $('video');
-    if (stream && v.videoWidth) return setCover(lastId, thumb(v, v.videoWidth, v.videoHeight));
+    if (stream && v.videoWidth) return setCover(lastId, thumbVisible(v));
     shotTarget = lastId;
     $('shotFile').click();
   });
@@ -471,10 +480,10 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.5_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.6_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.5', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.5_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.6', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.6_${stamp()}.json`, 'application/json');
     try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
     remind();
   });
