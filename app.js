@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.1 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.2 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -24,7 +24,31 @@
   const byIsbn = isbn => [...books.values()].find(b => b.isbn === isbn);
   const newId = () => crypto.randomUUID();
 
-  const shelf = () => $('shelf').value.trim();
+  // ---- Fächer ----
+  const DEFAULT_SHELVES = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'B1', 'C1', 'C2', 'C6', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6'];
+  const stored = (key, fallback) => { try { return localStorage.getItem(key) ?? fallback; } catch (e) { return fallback; } };
+  const store = (key, value) => { try { localStorage.setItem(key, value); } catch (e) { /* nur Komfort */ } };
+  const shelfNames = list => [...new Set(list.map(v => String(v).trim().slice(0, 60)).filter(Boolean))];
+  let shelfSet = { list: DEFAULT_SHELVES, mod: 0 };
+  try { shelfSet = JSON.parse(stored('kochbuch-faecher', '')) || shelfSet; } catch (e) { /* Vorgabe */ }
+  const shelf = () => $('shelf').value;
+  // Eingestellte Fächer plus alle, die bei Büchern noch stehen
+  const allShelves = () => shelfNames([...shelfSet.list, ...active().map(b => b.location || '').sort()]);
+  function fill(select, value, empty) {
+    const names = allShelves();
+    if (value && !names.includes(value) && value !== '-') names.push(value);
+    select.replaceChildren(new Option(empty, ''), ...names.map(n => new Option(n, n)));
+    select.value = value || '';
+  }
+  function fillShelves() {
+    fill($('shelf'), stored('kochbuch-regal', ''), 'ohne Fach');
+    const filter = $('shelfFilter').value;
+    fill($('shelfFilter'), filter === '-' ? '' : filter, 'Alle Fächer');
+    $('shelfFilter').add(new Option('Ohne Fach', '-'));
+    if (filter === '-') $('shelfFilter').value = '-';
+  }
+  const move = (id, location) => save([{ ...books.get(id), location, mod: Date.now() }]);
+  let moved = null; // letztes Verschieben per Scan, für „Rückgängig“
 
   // ---- Online-Suche ----
   const get = async url => {
@@ -93,6 +117,15 @@
   async function addIsbn(isbn, quiet) {
     const old = byIsbn(isbn);
     if (old && !old.deleted) {
+      const to = shelf();
+      if (to && to !== old.location) {
+        moved = { id: old.id, from: old.location || '' };
+        lastId = old.id;
+        await move(old.id, to);
+        if (!quiet) beep(true);
+        say('Verschoben nach ' + to + ': ' + (old.title || old.isbn), 'ok');
+        return;
+      }
       say('Schon vorhanden: ' + (old.title || old.isbn), 'warn');
       if (!quiet) beep(false);
       showLast(old);
@@ -100,6 +133,7 @@
     }
     const b = { id: old ? old.id : newId(), isbn, title: '', subtitle: '', author: '', publisher: '', year: '', cover: '', location: shelf(), status: 'new', added: Date.now(), mod: Date.now() };
     undoId = b.id;
+    moved = null;
     await save([b]);
     beep(true);
     say('Eingetragen: ' + isbn, 'ok');
@@ -236,9 +270,14 @@
     const text = el('div');
     text.append(el('b', b.title || 'ISBN ' + b.isbn),
       el('span', [b.author, b.publisher, b.year].filter(Boolean).join(' · ')),
-      el('span', [b.isbn, b.location && 'Regal: ' + b.location].filter(Boolean).join(' · ')));
+      el('span', b.isbn));
     if (b.status !== 'ok') text.append(el('span', statusText[b.status], 'todo'));
-    li.append(img, text);
+    const pick = el('select');
+    pick.setAttribute('aria-label', 'Fach');
+    fill(pick, b.location, 'Fach?');
+    pick.addEventListener('click', e => e.stopPropagation());
+    pick.addEventListener('change', () => { moved = null; move(b.id, pick.value); });
+    li.append(img, text, pick);
     li.addEventListener('click', () => openEdit(b.id));
     return li;
   }
@@ -251,7 +290,7 @@
     const show = !!b && !b.deleted;
     $('last').replaceChildren(...(show ? [row(b, 'div')] : []));
     $('lastActions').hidden = !show;
-    $('undoBtn').hidden = lastId !== undoId;
+    $('undoBtn').hidden = lastId !== undoId && lastId !== moved?.id;
   }
   // Ab 25 geänderten Büchern seit der letzten Sicherung erinnern
   const lastExport = () => { try { return +localStorage.getItem('kochbuch-export') || 0; } catch (e) { return 0; } };
@@ -266,17 +305,17 @@
     $('count').textContent = all.length + (all.length === 1 ? ' Buch' : ' Bücher');
     $('todoCount').textContent = todo.length;
     $('retryBtn').hidden = !todo.some(b => b.isbn);
+    fillShelves();
+    const only = $('shelfFilter').value;
     const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
     const list = ($('todoOnly').checked ? todo : all).filter(b => {
+      if (only && (b.location || '-') !== only) return false;
       const hay = [b.title, b.subtitle, b.author, b.publisher, b.year, b.location, b.isbn, Lib.to10(b.isbn)].join(' ').toLowerCase();
       return words.every(w => hay.includes(w) || (/^[\d-]+x?$/.test(w) && hay.includes(w.replace(/-/g, ''))));
     }).sort((a, b) => (a.title || '~').localeCompare(b.title || '~', 'de'));
     $('books').replaceChildren(...list.map(b => row(b)));
     renderLast();
     remind();
-    $('shelves').replaceChildren(...[...new Set(all.map(b => b.location).filter(Boolean))].sort().map(v => {
-      const o = el('option'); o.value = v; return o;
-    }));
   }
 
   // ---- Bearbeiten ----
@@ -285,8 +324,8 @@
     editPhoto = '';
     const f = $('editForm');
     f.reset();
-    for (const k of [...FIELDS, 'isbn', 'location']) f.elements[k].value = editing?.[k] || '';
-    if (!editing) f.elements.location.value = shelf();
+    for (const k of [...FIELDS, 'isbn']) f.elements[k].value = editing?.[k] || '';
+    fill(f.elements.location, editing ? editing.location : shelf(), 'ohne Fach');
     $('editError').textContent = '';
     $('editCover').hidden = !editing?.cover;
     if (editing?.cover) $('editCover').src = editing.cover;
@@ -362,6 +401,13 @@
     e.target.value = '';
   });
   $('undoBtn').addEventListener('click', async () => {
+    if (moved && moved.id === lastId) {
+      const { id, from } = moved;
+      moved = null;
+      await move(id, from);
+      say('Zurück in ' + (from || 'ohne Fach'), 'warn');
+      return;
+    }
     const b = books.get(undoId);
     if (!b) return;
     undoId = ''; lastId = '';
@@ -397,10 +443,10 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.1_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.2_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.1', books: [...books.values()] }), `Kochbuecher_Sicherung_v1.1_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.2', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.2_${stamp()}.json`, 'application/json');
     try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
     remind();
   });
@@ -423,6 +469,10 @@
       const d = JSON.parse(await file.text());
       if (d.app !== 'kochbuecher' || !Array.isArray(d.books)) throw new Error('format');
       const r = Lib.merge([...books.values()], d.books.map(cleanImport).filter(Boolean));
+      if (Array.isArray(d.shelves?.list) && +d.shelves.mod > shelfSet.mod) {
+        shelfSet = { list: shelfNames(d.shelves.list), mod: +d.shelves.mod };
+        store('kochbuch-faecher', JSON.stringify(shelfSet));
+      }
       await save(r.changed);
       $('backupMsg').textContent = `Import fertig: ${r.added} neu, ${r.updated} aktualisiert.`;
       retry();
@@ -436,8 +486,15 @@
     for (const t of ['scan', 'list', 'backup']) $('tab-' + t).hidden = t !== btn.dataset.tab;
     if (btn.dataset.tab !== 'scan') stopCamera();
   }));
-  try { $('shelf').value = localStorage.getItem('kochbuch-regal') || ''; } catch (e) { /* leer */ }
-  $('shelf').addEventListener('input', () => { try { localStorage.setItem('kochbuch-regal', shelf()); } catch (e) { /* leer */ } });
+  $('shelf').addEventListener('change', () => store('kochbuch-regal', shelf()));
+  $('shelfFilter').addEventListener('change', render);
+  $('shelfEdit').addEventListener('click', () => {
+    const text = prompt('Fächer, durch Komma getrennt:', shelfSet.list.join(', '));
+    if (text === null) return;
+    shelfSet = { list: shelfNames(text.split(',')), mod: Date.now() };
+    store('kochbuch-faecher', JSON.stringify(shelfSet));
+    render();
+  });
   $('camBtn').addEventListener('click', () => stream ? stopCamera() : startCamera());
   $('ocrBtn').addEventListener('click', () => {
     const v = $('video');

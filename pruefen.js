@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.1 – Prüfskript: node pruefen.js (nur erfundene Daten)
+// Kochbuch-Verzeichnis v1.2 – Prüfskript: node pruefen.js (nur erfundene Daten)
 const assert = require('assert'), fs = require('fs'), L = require('./lib.js');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 t('ISBN-10 wird zu ISBN-13 und zurück', () => {

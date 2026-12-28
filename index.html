@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kochbuch-Verzeichnis v1.1 -->
+<!-- Kochbuch-Verzeichnis v1.2 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -23,8 +23,7 @@
 <main>
 <div id="remind" hidden><span id="remindText"></span><button type="button" id="remindBtn" class="primary">Jetzt sichern</button></div>
 <section id="tab-scan">
-  <label class="shelf">Regal <input id="shelf" list="shelves" maxlength="60" placeholder="z. B. Küche links (leer = ohne)" autocomplete="off"></label>
-  <datalist id="shelves"></datalist>
+  <div class="shelf"><label for="shelf">Fach</label><select id="shelf"></select><button type="button" id="shelfEdit">Fächer ändern</button></div>
   <div id="viewer"><video id="video" playsinline muted></video><div id="frame"></div></div>
   <div class="row">
     <button id="camBtn" class="primary">Kamera starten</button>
@@ -56,7 +55,8 @@
 </section>
 
 <section id="tab-list" hidden>
-  <input id="search" type="search" placeholder="Suchen: Titel, Autor, Verlag, Regal, ISBN">
+  <input id="search" type="search" placeholder="Suchen: Titel, Autor, Verlag, ISBN">
+  <select id="shelfFilter" aria-label="Nach Fach filtern"></select>
   <label class="check"><input id="todoOnly" type="checkbox"> Nur Nacharbeiten (<span id="todoCount">0</span>)</label>
   <button id="retryBtn" hidden>Offene Bücher erneut suchen</button>
   <ul id="books"></ul>
@@ -70,7 +70,7 @@
   <button id="exportBtn" class="primary">Sicherungsdatei exportieren</button>
   <label class="btn">Sicherungsdatei importieren<input id="importFile" type="file" accept=".json,application/json" hidden></label>
   <div id="backupMsg" role="status"></div>
-  <p class="small">Version 1.1 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek und Open Library gesendet. Die Texterkennung läuft auf dem Gerät.</p>
+  <p class="small">Version 1.2 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek und Open Library gesendet. Die Texterkennung läuft auf dem Gerät.</p>
 </section>
 </main>
 
@@ -82,7 +82,7 @@
     <label>Verlag <input name="publisher"></label>
     <label>Jahr <input name="year" inputmode="numeric" maxlength="4"></label>
     <label>ISBN <input name="isbn"></label>
-    <label>Regal <input name="location" maxlength="60" list="shelves"></label>
+    <label>Fach <select name="location"></select></label>
     <div id="editError"></div>
     <label class="btn">Cover fotografieren<input id="coverFile" type="file" accept="image/*" capture="environment" hidden></label>
     <img id="editCover" alt="" hidden>

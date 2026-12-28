@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.1 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
+// Kochbuch-Verzeichnis v1.2 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
 (function (g) {
   'use strict';
   const clean = s => String(s || '').toUpperCase().replace(/[^0-9X]/g, '');
@@ -144,7 +144,7 @@
   }
 
   function excelRows(books) {
-    return [['Titel', 'Untertitel', 'Autor', 'Verlag', 'Jahr', 'Regal', 'ISBN-13', 'ISBN-10', 'Erfasst am'],
+    return [['Titel', 'Untertitel', 'Autor', 'Verlag', 'Jahr', 'Fach', 'ISBN-13', 'ISBN-10', 'Erfasst am'],
       ...books.map(b => [b.title, b.subtitle, b.author, b.publisher, b.year, b.location, b.isbn, to10(b.isbn),
         b.added ? new Date(b.added).toLocaleDateString('de-DE') : ''])];
   }
