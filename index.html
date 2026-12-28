@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<!-- Kochbuch-Verzeichnis v1.4 -->
+<!-- Kochbuch-Verzeichnis v1.5 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob: https://covers.openlibrary.org https://archive.org https://*.archive.org; connect-src 'self' data: blob: https://services.dnb.de https://openlibrary.org https://covers.openlibrary.org https://archive.org https://*.archive.org">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' data: blob: https://books.google.com https://books.googleusercontent.com https://covers.openlibrary.org https://archive.org https://*.archive.org; connect-src 'self' data: blob: https://services.dnb.de https://openlibrary.org https://covers.openlibrary.org https://archive.org https://*.archive.org">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#7a2e1d">
 <title>Kochbuch-Verzeichnis</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css?v=1.4">
+<link rel="stylesheet" href="app.css?v=1.5">
 </head>
 <body>
 <header><h1>Kochbücher</h1><span id="count"></span></header>
@@ -60,6 +60,8 @@
   <select id="shelfFilter" aria-label="Nach Fach filtern"></select>
   <label class="check"><input id="todoOnly" type="checkbox"> Nur Nacharbeiten (<span id="todoCount">0</span>)</label>
   <button id="retryBtn" hidden>Offene Bücher erneut suchen</button>
+  <button type="button" id="coverBtn" hidden>Fehlende Cover suchen</button>
+  <div id="coverMsg" role="status"></div>
   <ul id="books"></ul>
 </section>
 
@@ -71,7 +73,7 @@
   <button id="exportBtn" class="primary">Sicherungsdatei exportieren</button>
   <label class="btn">Sicherungsdatei importieren<input id="importFile" type="file" accept=".json,application/json" hidden></label>
   <div id="backupMsg" role="status"></div>
-  <p class="small">Version 1.4 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek und Open Library gesendet. Die Texterkennung läuft auf dem Gerät.</p>
+  <p class="small">Version 1.5 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek, Open Library und (für Cover) Google Books gesendet. Die Texterkennung läuft auf dem Gerät.</p>
 </section>
 </main>
 
@@ -96,7 +98,7 @@
 </dialog>
 
 <script src="vendor/tesseract.min.js"></script>
-<script src="lib.js?v=1.4"></script>
-<script src="app.js?v=1.4"></script>
+<script src="lib.js?v=1.5"></script>
+<script src="app.js?v=1.5"></script>
 </body>
 </html>

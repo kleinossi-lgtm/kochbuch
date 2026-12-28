@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.4 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.5 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -67,13 +67,40 @@
       publisher: (d.publisher || [])[0] || '', year: String(d.first_publish_year || '')
     };
   }
-  const coverUrl = isbn => new Promise(res => {
-    const url = 'https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false';
+  // Lädt ein Bild testweise; Ergebnis '' = kein echtes Cover
+  const tryImage = (url, isPlaceholder) => new Promise(res => {
     const i = new Image();
-    i.onload = () => res(i.naturalWidth > 1 ? url : '');
-    i.onerror = () => res('');
+    const done = v => { clearTimeout(timer); res(v); };
+    const timer = setTimeout(done, 10000, '');
+    i.onload = () => done(i.naturalWidth > 1 && !isPlaceholder(i) ? url : '');
+    i.onerror = () => done('');
     i.src = url;
   });
+  // Open Library zuerst, dann Google Books. Google liefert statt „nichts“ ein graues Ersatzbild mit 128×184.
+  const coverUrl = async isbn =>
+    await tryImage('https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false', () => false) ||
+    await tryImage('https://books.google.com/books/content?vid=ISBN:' + isbn + '&printsec=frontcover&img=1&zoom=1', i => i.naturalWidth === 128 && i.naturalHeight === 184);
+
+  // Fehlende Cover nachladen; ändert „mod“ nicht (jedes Gerät sucht selbst)
+  const COVER_SOURCES = 2;
+  let coverRun = false;
+  async function findCovers(all) {
+    if (coverRun || !navigator.onLine) return;
+    coverRun = true;
+    const list = active().filter(b => b.isbn && !b.cover && b.status !== 'new' && (all || b.coverTry !== COVER_SOURCES));
+    let found = 0, n = 0;
+    for (const { id, isbn } of list) {
+      $('coverMsg').textContent = `Cover werden gesucht: ${++n} von ${list.length} …`;
+      const url = await coverUrl(isbn);
+      const b = books.get(id);
+      if (!navigator.onLine) break;
+      if (!b || b.deleted || b.cover || b.isbn !== isbn) continue;
+      if (url) found++;
+      await save([{ ...b, cover: url, coverTry: COVER_SOURCES }]);
+    }
+    $('coverMsg').textContent = list.length ? `${found} Cover gefunden, ${list.length - found} ohne Treffer.` : '';
+    coverRun = false;
+  }
   // Ergebnis: {data} gefunden, {} nicht gefunden; Fehler = Netz/Dienst nicht erreichbar
   async function lookup(isbn) {
     let failed = false, data;
@@ -305,6 +332,7 @@
     $('count').textContent = all.length + (all.length === 1 ? ' Buch' : ' Bücher');
     $('todoCount').textContent = todo.length;
     $('retryBtn').hidden = !todo.some(b => b.isbn);
+    $('coverBtn').hidden = !all.some(b => b.isbn && !b.cover);
     fillShelves();
     const only = $('shelfFilter').value;
     const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -443,10 +471,10 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.4_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.5_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.4', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.4_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.5', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.5_${stamp()}.json`, 'application/json');
     try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
     remind();
   });
@@ -456,7 +484,7 @@
     const n = {
       id: s(b.id, 60), isbn: Lib.loose(b.isbn), title: s(b.title), subtitle: s(b.subtitle), author: s(b.author),
       publisher: s(b.publisher), year: s(b.year, 4), location: s(b.location, 60), status: ['new', 'ok', 'missing', 'offline'].includes(b.status) ? b.status : 'ok',
-      cover: /^(data:image\/jpeg;base64,|https:\/\/covers\.openlibrary\.org\/)/.test(b.cover) ? b.cover : '',
+      cover: /^(data:image\/jpeg;base64,|https:\/\/covers\.openlibrary\.org\/|books\.google\.com\/books\/content\?)/.test(b.cover) ? b.cover : '',
       added: +b.added || Date.now(), mod: +b.mod || 0, deleted: !!b.deleted
     };
     return n.id && (n.isbn || n.title || n.deleted) ? n : null;
@@ -537,6 +565,7 @@
   $('search').addEventListener('input', render);
   $('todoOnly').addEventListener('change', render);
   $('retryBtn').addEventListener('click', retry);
+  $('coverBtn').addEventListener('click', () => findCovers(true));
   window.addEventListener('online', retry);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
 
@@ -546,6 +575,7 @@
       for (const b of e.target.result) books.set(b.id, b);
       render();
       retry_new();
+      queue = queue.then(() => findCovers(false)).catch(console.error);
     };
   }).catch(() => say('Speicher nicht verfügbar (privater Modus?)', 'warn'));
   // Beim Start nur das Unerledigte nachholen, „nicht gefunden“ bleibt stehen

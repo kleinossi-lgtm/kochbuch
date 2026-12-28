@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.4 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
+// Kochbuch-Verzeichnis v1.5 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
 (function (g) {
   'use strict';
   const clean = s => String(s || '').toUpperCase().replace(/[^0-9X]/g, '');
