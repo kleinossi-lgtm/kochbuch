@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.7 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.8 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -142,6 +142,7 @@
 
   // ---- Eintragen ----
   async function addIsbn(isbn, quiet) {
+    $('candidates').replaceChildren();
     const old = byIsbn(isbn);
     if (old && !old.deleted) {
       const to = shelf();
@@ -233,17 +234,30 @@
       try {
         for (const c of await detector.detect($('video'))) {
           const code = c.rawValue;
-          if (!Lib.valid13(code)) continue; // z. B. Preis- oder Warencode
           if (code === lastCode && Date.now() - lastSeen < 2000) { lastSeen = Date.now(); continue; }
           if (code !== candidate) { candidate = code; hits = 1; continue; }
           if (++hits < 2) continue;
           lastCode = code; lastSeen = Date.now(); candidate = '';
-          await addIsbn(code);
+          if (Lib.valid13(code)) await addIsbn(code);
+          else noIsbn(code);
         }
       } catch (e) { /* Bild noch nicht bereit */ }
       await new Promise(r => setTimeout(r, 150));
     }
     running = false;
+  }
+
+  // Warencode statt ISBN (z. B. Sonderausgaben mit Art.-Nr.): sagen, wie es weitergeht
+  function noIsbn(code) {
+    lastId = '';
+    renderLast();
+    beep(false);
+    say('Kein ISBN-Barcode (' + code + '). Dieses Buch wurde nicht eingetragen.', 'warn');
+    const openManual = () => { $('manual').open = true; };
+    $('candidates').replaceChildren(
+      el('p', 'Schlage die Seite mit dem Impressum auf (vorn oder hinten). Steht dort eine ISBN, tippe auf „ISBN-Text lesen“. Sonst:'),
+      button('Titel suchen', () => { openManual(); $('titleInput').focus(); }, 'primary'),
+      button('Buch von Hand eintragen', () => openEdit(null)));
   }
 
   // ---- Texterkennung ----
@@ -480,10 +494,10 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.7_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.8_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.7', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.7_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.8', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.8_${stamp()}.json`, 'application/json');
     try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
     remind();
   });
