@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kochbuch-Verzeichnis v1.0 -->
+<!-- Kochbuch-Verzeichnis v1.1 -->
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -21,15 +21,24 @@
 </nav>
 
 <main>
+<div id="remind" hidden><span id="remindText"></span><button type="button" id="remindBtn" class="primary">Jetzt sichern</button></div>
 <section id="tab-scan">
+  <label class="shelf">Regal <input id="shelf" list="shelves" maxlength="60" placeholder="z. B. Küche links (leer = ohne)" autocomplete="off"></label>
+  <datalist id="shelves"></datalist>
   <div id="viewer"><video id="video" playsinline muted></video><div id="frame"></div></div>
   <div class="row">
     <button id="camBtn" class="primary">Kamera starten</button>
     <button id="ocrBtn" disabled>ISBN-Text lesen</button>
+    <button id="torchBtn" hidden aria-pressed="false">Licht</button>
   </div>
   <div id="msg" role="status" aria-live="polite"></div>
   <div id="candidates"></div>
   <div id="last"></div>
+  <div id="lastActions" class="row" hidden>
+    <button type="button" id="shotBtn">Cover aufnehmen</button>
+    <button type="button" id="undoBtn">Rückgängig</button>
+  </div>
+  <input id="shotFile" type="file" accept="image/*" capture="environment" hidden>
   <details>
     <summary>Ohne Kamera / ohne ISBN</summary>
     <form id="isbnForm" class="row">
@@ -47,7 +56,7 @@
 </section>
 
 <section id="tab-list" hidden>
-  <input id="search" type="search" placeholder="Suchen: Titel, Autor, Verlag, Jahr, ISBN">
+  <input id="search" type="search" placeholder="Suchen: Titel, Autor, Verlag, Regal, ISBN">
   <label class="check"><input id="todoOnly" type="checkbox"> Nur Nacharbeiten (<span id="todoCount">0</span>)</label>
   <button id="retryBtn" hidden>Offene Bücher erneut suchen</button>
   <ul id="books"></ul>
@@ -61,18 +70,19 @@
   <button id="exportBtn" class="primary">Sicherungsdatei exportieren</button>
   <label class="btn">Sicherungsdatei importieren<input id="importFile" type="file" accept=".json,application/json" hidden></label>
   <div id="backupMsg" role="status"></div>
-  <p class="small">Version 1.0 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek und Open Library gesendet. Die Texterkennung läuft auf dem Gerät.</p>
+  <p class="small">Version 1.1 · Die Bücherliste bleibt auf diesem Gerät. Zur Suche wird nur die ISBN bzw. der Suchbegriff an die Deutsche Nationalbibliothek und Open Library gesendet. Die Texterkennung läuft auf dem Gerät.</p>
 </section>
 </main>
 
 <dialog id="edit">
   <form id="editForm" method="dialog">
-    <label>Titel <input name="title" required></label>
+    <label>Titel <input name="title"></label>
     <label>Untertitel <input name="subtitle"></label>
     <label>Autor <input name="author"></label>
     <label>Verlag <input name="publisher"></label>
     <label>Jahr <input name="year" inputmode="numeric" maxlength="4"></label>
     <label>ISBN <input name="isbn"></label>
+    <label>Regal <input name="location" maxlength="60" list="shelves"></label>
     <div id="editError"></div>
     <label class="btn">Cover fotografieren<input id="coverFile" type="file" accept="image/*" capture="environment" hidden></label>
     <img id="editCover" alt="" hidden>

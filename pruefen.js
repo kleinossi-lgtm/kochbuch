@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.0 – Prüfskript: node pruefen.js (nur erfundene Daten)
+// Kochbuch-Verzeichnis v1.1 – Prüfskript: node pruefen.js (nur erfundene Daten)
 const assert = require('assert'), fs = require('fs'), L = require('./lib.js');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 t('ISBN-10 wird zu ISBN-13 und zurück', () => {
@@ -17,6 +17,10 @@ t('ISBN aus erkanntem Text', () => {
   assert.deepStrictEqual(L.findIsbns('ISBN-10: 0-8044-2957-X'), ['9780804429573']);
   assert.deepStrictEqual(L.findIsbns('Tel. 030 1234567, 2. Auflage'), []);
 });
+t('falsch gedruckte ISBN nur bei richtiger Länge', () => {
+  assert.strictEqual(L.loose('978-0-306-40615-8'), '9780306406158');
+  assert.strictEqual(L.loose('12345'), '');
+});
 t('Zusammenführen ohne Doppelte, Löschen bleibt', () => {
   const a = [{ id: '1', isbn: '9780306406157', mod: 5, title: 'Alt', cover: 'x' }];
   const r = L.merge(a, [{ id: '2', isbn: '9780306406157', mod: 9, title: 'Neu', cover: '' }, { id: '3', isbn: '', mod: 1, title: 'Ohne' }]);
@@ -24,7 +28,7 @@ t('Zusammenführen ohne Doppelte, Löschen bleibt', () => {
   assert.strictEqual(L.merge([{ id: '1', mod: 9, deleted: true }], [{ id: '1', mod: 5 }]).changed.length, 0);
 });
 t('Excel-Datei ist ein ZIP mit ISBN als Text', () => {
-  const x = Buffer.from(L.xlsx(L.excelRows([{ title: 'Suppen & <Eintöpfe>', isbn: '9780306406157' }]), [1, 1, 1, 1, 1, 1, 1, 1]));
+  const x = Buffer.from(L.xlsx(L.excelRows([{ title: 'Suppen & <Eintöpfe>', isbn: '9780306406157' }]), [1, 1, 1, 1, 1, 1, 1, 1, 1]));
   assert.strictEqual(x.readUInt32LE(0), 0x04034b50);
   assert(x.includes('Suppen &amp; &lt;Eintöpfe&gt;') && x.includes('t="inlineStr"'));
 });

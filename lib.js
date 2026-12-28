@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.0 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
+// Kochbuch-Verzeichnis v1.1 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
 (function (g) {
   'use strict';
   const clean = s => String(s || '').toUpperCase().replace(/[^0-9X]/g, '');
@@ -15,6 +15,9 @@
   };
   // Beliebige Eingabe -> ISBN-13 oder '' (ungültig)
   const normalize = raw => { const s = clean(raw); return valid13(s) ? s : valid10(s) ? to13(s) : ''; };
+
+  // Für falsch gedruckte ISBN: richtige Länge genügt
+  const loose = raw => normalize(raw) || (/^(\d{9}[\dX]|\d{13})$/.test(clean(raw)) ? clean(raw) : '');
 
   // ISBN-Kandidaten aus erkanntem Text; Zeilen mit "ISBN" zuerst
   function findIsbns(text) {
@@ -52,7 +55,7 @@
       let authors = [...all('100', 'a'), ...all('700', 'a')].map(flip);
       authors = [...new Set(authors)].slice(0, 3);
       return {
-        title: one('245', 'a'),
+        title: [one('245', 'a'), ...all('245', 'n'), ...all('245', 'p')].filter(Boolean).join('. '),
         subtitle: one('245', 'b'),
         author: authors.join('; '),
         publisher: one('264', 'b') || one('260', 'b'),
@@ -141,11 +144,11 @@
   }
 
   function excelRows(books) {
-    return [['Titel', 'Untertitel', 'Autor', 'Verlag', 'Jahr', 'ISBN-13', 'ISBN-10', 'Erfasst am'],
-      ...books.map(b => [b.title, b.subtitle, b.author, b.publisher, b.year, b.isbn, to10(b.isbn),
+    return [['Titel', 'Untertitel', 'Autor', 'Verlag', 'Jahr', 'Regal', 'ISBN-13', 'ISBN-10', 'Erfasst am'],
+      ...books.map(b => [b.title, b.subtitle, b.author, b.publisher, b.year, b.location, b.isbn, to10(b.isbn),
         b.added ? new Date(b.added).toLocaleDateString('de-DE') : ''])];
   }
 
-  const api = { clean, valid10, valid13, to13, to10, normalize, findIsbns, parseDnb, merge, xlsx, excelRows };
+  const api = { clean, valid10, valid13, to13, to10, normalize, loose, findIsbns, parseDnb, merge, xlsx, excelRows };
   if (typeof module !== 'undefined') module.exports = api; else g.Lib = api;
 })(this);

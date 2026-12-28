@@ -1,9 +1,11 @@
-// Kochbuch-Verzeichnis v1.0 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.1 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
   const books = new Map(); // id -> Buch
   let db, stream, detector, scanning = false, editing = null, editPhoto = '';
+  let lastId = '', undoId = '', wakeLock = null, torch = false;
+  const FIELDS = ['title', 'subtitle', 'author', 'publisher', 'year'];
 
   // ---- Speicher (IndexedDB) ----
   const openDb = () => new Promise((res, rej) => {
@@ -21,6 +23,8 @@
   const active = () => [...books.values()].filter(b => !b.deleted);
   const byIsbn = isbn => [...books.values()].find(b => b.isbn === isbn);
   const newId = () => crypto.randomUUID();
+
+  const shelf = () => $('shelf').value.trim();
 
   // ---- Online-Suche ----
   const get = async url => {
@@ -69,10 +73,12 @@
     catch (e) { return patch(id, { status: 'offline' }); }
     const b = books.get(id);
     if (!b || b.deleted || b.status === 'ok') return;
-    const cover = b.cover || await coverUrl(b.isbn);
-    if (!result.data) return patch(id, { status: 'missing', cover });
-    const { isbn, ...data } = result.data;
-    return patch(id, { ...data, cover, status: 'ok' });
+    const online = b.cover ? '' : await coverUrl(b.isbn);
+    const now = books.get(id); // inzwischen evtl. geändert (Foto, Eingabe)
+    if (!now || now.deleted || now.status === 'ok') return;
+    const values = { cover: now.cover || online, status: result.data || now.title ? 'ok' : 'missing' };
+    for (const k of FIELDS) if (!now[k] && result.data?.[k]) values[k] = result.data[k];
+    return patch(id, values);
   }
   async function patch(id, values) {
     const b = books.get(id);
@@ -92,7 +98,8 @@
       showLast(old);
       return;
     }
-    const b = { id: old ? old.id : newId(), isbn, title: '', subtitle: '', author: '', publisher: '', year: '', cover: '', status: 'new', added: Date.now(), mod: Date.now() };
+    const b = { id: old ? old.id : newId(), isbn, title: '', subtitle: '', author: '', publisher: '', year: '', cover: '', location: shelf(), status: 'new', added: Date.now(), mod: Date.now() };
+    undoId = b.id;
     await save([b]);
     beep(true);
     say('Eingetragen: ' + isbn, 'ok');
@@ -124,6 +131,8 @@
     await $('video').play();
     $('camBtn').textContent = 'Kamera stoppen';
     $('ocrBtn').disabled = false;
+    $('torchBtn').hidden = !stream.getVideoTracks()[0].getCapabilities?.().torch;
+    keepAwake();
     audio = audio || new AudioContext();
     if (!('BarcodeDetector' in window)) { say('Dieser Browser liest keine Barcodes. „ISBN-Text lesen“ verwenden.', 'warn'); return; }
     detector = detector || new BarcodeDetector({ formats: ['ean_13'] });
@@ -138,6 +147,21 @@
     $('video').srcObject = null;
     $('camBtn').textContent = 'Kamera starten';
     $('ocrBtn').disabled = true;
+    $('torchBtn').hidden = true;
+    setTorchState(false);
+    wakeLock?.release().catch(() => {});
+    wakeLock = null;
+  }
+  async function keepAwake() {
+    try {
+      const lock = await navigator.wakeLock?.request('screen');
+      if (stream) wakeLock = lock; else lock?.release();
+    } catch (e) { /* nur Komfort */ }
+  }
+  function setTorchState(on) {
+    torch = on;
+    $('torchBtn').setAttribute('aria-pressed', String(on));
+    $('torchBtn').textContent = on ? 'Licht aus' : 'Licht';
   }
   // Zweimal gleich gelesen = sicher; dasselbe Buch erst wieder, wenn es 2 s aus dem Bild war
   let candidate = '', hits = 0, lastCode = '', lastSeen = 0, running = false;
@@ -212,16 +236,29 @@
     const text = el('div');
     text.append(el('b', b.title || 'ISBN ' + b.isbn),
       el('span', [b.author, b.publisher, b.year].filter(Boolean).join(' · ')),
-      el('span', b.isbn));
+      el('span', [b.isbn, b.location && 'Regal: ' + b.location].filter(Boolean).join(' · ')));
     if (b.status !== 'ok') text.append(el('span', statusText[b.status], 'todo'));
     li.append(img, text);
     li.addEventListener('click', () => openEdit(b.id));
     return li;
   }
-  let lastId = '';
   function showLast(b) {
     lastId = b.id;
-    $('last').replaceChildren(row(b, 'div'));
+    renderLast();
+  }
+  function renderLast() {
+    const b = books.get(lastId);
+    const show = !!b && !b.deleted;
+    $('last').replaceChildren(...(show ? [row(b, 'div')] : []));
+    $('lastActions').hidden = !show;
+    $('undoBtn').hidden = lastId !== undoId;
+  }
+  // Ab 25 geänderten Büchern seit der letzten Sicherung erinnern
+  const lastExport = () => { try { return +localStorage.getItem('kochbuch-export') || 0; } catch (e) { return 0; } };
+  function remind() {
+    const n = active().filter(b => b.mod > lastExport()).length;
+    $('remind').hidden = n < 25;
+    $('remindText').textContent = n + ' Bücher sind noch nicht gesichert.';
   }
   function render() {
     const all = active();
@@ -231,12 +268,15 @@
     $('retryBtn').hidden = !todo.some(b => b.isbn);
     const words = $('search').value.toLowerCase().split(/\s+/).filter(Boolean);
     const list = ($('todoOnly').checked ? todo : all).filter(b => {
-      const hay = [b.title, b.subtitle, b.author, b.publisher, b.year, b.isbn, Lib.to10(b.isbn)].join(' ').toLowerCase();
+      const hay = [b.title, b.subtitle, b.author, b.publisher, b.year, b.location, b.isbn, Lib.to10(b.isbn)].join(' ').toLowerCase();
       return words.every(w => hay.includes(w) || (/^[\d-]+x?$/.test(w) && hay.includes(w.replace(/-/g, ''))));
     }).sort((a, b) => (a.title || '~').localeCompare(b.title || '~', 'de'));
     $('books').replaceChildren(...list.map(b => row(b)));
-    if (lastId && books.get(lastId) && !books.get(lastId).deleted) $('last').replaceChildren(row(books.get(lastId), 'div'));
-    else $('last').replaceChildren();
+    renderLast();
+    remind();
+    $('shelves').replaceChildren(...[...new Set(all.map(b => b.location).filter(Boolean))].sort().map(v => {
+      const o = el('option'); o.value = v; return o;
+    }));
   }
 
   // ---- Bearbeiten ----
@@ -245,7 +285,8 @@
     editPhoto = '';
     const f = $('editForm');
     f.reset();
-    for (const k of ['title', 'subtitle', 'author', 'publisher', 'year', 'isbn']) f.elements[k].value = editing?.[k] || '';
+    for (const k of [...FIELDS, 'isbn', 'location']) f.elements[k].value = editing?.[k] || '';
+    if (!editing) f.elements.location.value = shelf();
     $('editError').textContent = '';
     $('editCover').hidden = !editing?.cover;
     if (editing?.cover) $('editCover').src = editing.cover;
@@ -261,27 +302,83 @@
       await save([{ ...books.get(editing.id), deleted: true, cover: '', mod: Date.now() }]);
     } else if (action === 'save') {
       const v = {};
-      for (const k of ['title', 'subtitle', 'author', 'publisher', 'year', 'isbn']) v[k] = f.elements[k].value.trim();
-      if (v.isbn) {
-        v.isbn = Lib.normalize(v.isbn);
-        if (!v.isbn) { $('editError').textContent = 'Diese ISBN ist ungültig (Prüfziffer).'; return; }
+      for (const k of [...FIELDS, 'isbn', 'location']) v[k] = f.elements[k].value.trim();
+      if (v.isbn && v.isbn !== editing?.isbn) {
+        v.isbn = acceptIsbn(v.isbn);
+        if (!v.isbn) { $('editError').textContent = 'Diese ISBN ist ungültig (Länge oder Prüfziffer).'; return; }
       }
+      if (!v.title && !v.isbn) { $('editError').textContent = 'Bitte Titel oder ISBN eintragen.'; return; }
       const other = v.isbn && byIsbn(v.isbn);
       if (other && !other.deleted && other.id !== editing?.id) { $('editError').textContent = 'Diese ISBN gibt es schon in der Liste.'; return; }
       const base = editing ? books.get(editing.id) : (other || { id: newId(), cover: '', added: Date.now() });
-      await save([{ ...base, ...v, cover: editPhoto || base.cover, deleted: false, status: 'ok', mod: Date.now() }]);
+      const search = !!v.isbn && v.isbn !== editing?.isbn;
+      let cover = editPhoto || base.cover;
+      if (search && editing) {
+        // Unverändert gelassene Angaben gehörten zur alten ISBN: neu holen
+        if (editing.isbn) for (const k of FIELDS) if (v[k] === editing[k]) v[k] = '';
+        if (!cover.startsWith('data:')) cover = '';
+      }
+      const n = { ...base, ...v, cover, deleted: false, status: search ? 'new' : v.title ? 'ok' : 'missing', mod: Date.now() };
+      await save([n]);
+      if (search) { showLast(n); enqueue(n.id); }
     }
     $('edit').close();
+  });
+  // Gültige ISBN direkt; falsch gedruckte nur nach Bestätigung
+  function acceptIsbn(raw) {
+    const ok = Lib.normalize(raw);
+    if (ok) return ok;
+    const l = Lib.loose(raw);
+    return l && confirm('Die Prüfziffer von ' + l + ' stimmt nicht. Steht die Nummer genau so im Buch und soll sie trotzdem gespeichert werden?') ? l : '';
+  }
+  // Foto verkleinern (Cover)
+  function thumb(src, w, h) {
+    const scale = Math.min(1, 400 / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+  async function setCover(id, data) {
+    const b = books.get(id);
+    if (!b || b.deleted) return;
+    await save([{ ...b, cover: data, mod: Date.now() }]);
+    say('Cover gespeichert: ' + (b.title || b.isbn), 'ok');
+    navigator.vibrate?.(40);
+  }
+  // Bei laufender Kamera direkt aus dem Bild, sonst über die Foto-App
+  let shotTarget = '';
+  $('shotBtn').addEventListener('click', () => {
+    const v = $('video');
+    if (stream && v.videoWidth) return setCover(lastId, thumb(v, v.videoWidth, v.videoHeight));
+    shotTarget = lastId;
+    $('shotFile').click();
+  });
+  $('shotFile').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const bmp = await createImageBitmap(file);
+    await setCover(shotTarget, thumb(bmp, bmp.width, bmp.height));
+    e.target.value = '';
+  });
+  $('undoBtn').addEventListener('click', async () => {
+    const b = books.get(undoId);
+    if (!b) return;
+    undoId = ''; lastId = '';
+    await save([{ ...b, deleted: true, cover: '', mod: Date.now() }]);
+    say('Zurückgenommen: ' + (b.title || b.isbn), 'warn');
+  });
+  $('torchBtn').addEventListener('click', async () => {
+    try {
+      await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: !torch }] });
+      setTorchState(!torch);
+    } catch (e) { say('Licht lässt sich nicht schalten.', 'warn'); }
   });
   $('coverFile').addEventListener('change', async e => {
     const file = e.target.files[0];
     if (!file) return;
     const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 400 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    editPhoto = c.toDataURL('image/jpeg', 0.8);
+    editPhoto = thumb(bmp, bmp.width, bmp.height);
     $('editCover').src = editPhoto;
     $('editCover').hidden = false;
     e.target.value = '';
@@ -300,22 +397,25 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 16, 13, 12]), `Kochbuecher_v1.0_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.1_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.0', books: [...books.values()] }), `Kochbuecher_Sicherung_v1.0_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.1', books: [...books.values()] }), `Kochbuecher_Sicherung_v1.1_${stamp()}.json`, 'application/json');
+    try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
+    remind();
   });
   // Nur bekannte Felder mit erwartetem Typ übernehmen
   function cleanImport(b) {
     const s = (v, n = 500) => typeof v === 'string' ? v.slice(0, n) : '';
     const n = {
-      id: s(b.id, 60), isbn: Lib.normalize(b.isbn), title: s(b.title), subtitle: s(b.subtitle), author: s(b.author),
-      publisher: s(b.publisher), year: s(b.year, 4), status: ['new', 'ok', 'missing', 'offline'].includes(b.status) ? b.status : 'ok',
+      id: s(b.id, 60), isbn: Lib.loose(b.isbn), title: s(b.title), subtitle: s(b.subtitle), author: s(b.author),
+      publisher: s(b.publisher), year: s(b.year, 4), location: s(b.location, 60), status: ['new', 'ok', 'missing', 'offline'].includes(b.status) ? b.status : 'ok',
       cover: /^(data:image\/jpeg;base64,|https:\/\/covers\.openlibrary\.org\/)/.test(b.cover) ? b.cover : '',
       added: +b.added || Date.now(), mod: +b.mod || 0, deleted: !!b.deleted
     };
     return n.id && (n.isbn || n.title || n.deleted) ? n : null;
   }
+  $('remindBtn').addEventListener('click', () => $('exportBtn').click());
   $('importFile').addEventListener('change', async e => {
     const file = e.target.files[0];
     if (!file) return;
@@ -336,6 +436,8 @@
     for (const t of ['scan', 'list', 'backup']) $('tab-' + t).hidden = t !== btn.dataset.tab;
     if (btn.dataset.tab !== 'scan') stopCamera();
   }));
+  try { $('shelf').value = localStorage.getItem('kochbuch-regal') || ''; } catch (e) { /* leer */ }
+  $('shelf').addEventListener('input', () => { try { localStorage.setItem('kochbuch-regal', shelf()); } catch (e) { /* leer */ } });
   $('camBtn').addEventListener('click', () => stream ? stopCamera() : startCamera());
   $('ocrBtn').addEventListener('click', () => {
     const v = $('video');
@@ -350,7 +452,7 @@
   });
   $('isbnForm').addEventListener('submit', e => {
     e.preventDefault();
-    const isbn = Lib.normalize($('isbnInput').value);
+    const isbn = acceptIsbn($('isbnInput').value);
     if (!isbn) return say('Ungültige ISBN – bitte prüfen.', 'warn');
     $('isbnInput').value = '';
     addIsbn(isbn);
@@ -365,7 +467,8 @@
       $('titleHits').replaceChildren(...(found.length ? found.map(hit => button([hit.title, hit.author, hit.publisher, hit.year].filter(Boolean).join(' · '), async () => {
         $('titleHits').replaceChildren();
         if (hit.isbn) return addIsbn(hit.isbn);
-        const b = { ...hit, id: newId(), cover: '', status: 'ok', added: Date.now(), mod: Date.now() };
+        const b = { ...hit, id: newId(), cover: '', location: shelf(), status: 'ok', added: Date.now(), mod: Date.now() };
+        undoId = b.id;
         await save([b]);
         beep(true);
         say('Eingetragen: ' + b.title, 'ok');
