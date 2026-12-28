@@ -1,4 +1,4 @@
-/* Kochbuch-Verzeichnis v1.3 */
+/* Kochbuch-Verzeichnis v1.4 */
 :root{color-scheme:light dark;--accent:#7a2e1d;--line:#8886}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -30,7 +30,7 @@ ul{list-style:none;padding:0;margin:0}
 dialog{width:min(95vw,520px);border:1px solid var(--line);border-radius:12px}
 dialog label{display:block;margin-bottom:6px;font-size:.9rem}
 #editCover{max-height:160px;display:block;margin:0 auto}
-#remind{border:2px solid #c26a00;border-radius:10px;padding:8px 12px;margin-bottom:10px}
+#update,#remind{border:2px solid #c26a00;border-radius:10px;padding:8px 12px;margin-bottom:10px}
 .shelf{display:flex;gap:8px;align-items:center;margin-bottom:8px}.shelf select{flex:1}.shelf button{width:auto;margin:0}
 .book>div:nth-child(2){flex:1;min-width:0}.book select{width:auto;align-self:center;flex:none;max-width:40%}
 #shelfFilter{margin-top:8px}
