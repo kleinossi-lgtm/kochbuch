@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.9 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.10 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -496,12 +496,17 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.9_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.10_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
+  const photoCount = () => {
+    const n = active().filter(b => b.cover.startsWith('data:')).length;
+    return `Eigene Fotos in der Liste: ${n}.`;
+  };
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.9', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.9_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.10', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.10_${stamp()}.json`, 'application/json');
     try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
     remind();
+    $('backupMsg').textContent = `Sicherungsdatei mit ${active().length} Büchern erstellt. ${photoCount()}`;
   });
   // Nur bekannte Felder mit erwartetem Typ übernehmen
   function cleanImport(b) {
@@ -509,7 +514,7 @@
     const n = {
       id: s(b.id, 60), isbn: Lib.loose(b.isbn), title: s(b.title), subtitle: s(b.subtitle), author: s(b.author),
       publisher: s(b.publisher), year: s(b.year, 4), location: s(b.location, 60), status: ['new', 'ok', 'missing', 'offline'].includes(b.status) ? b.status : 'ok',
-      cover: /^(data:image\/jpeg;base64,|https:\/\/covers\.openlibrary\.org\/|books\.google\.com\/books\/content\?)/.test(b.cover) ? b.cover : '',
+      cover: /^(data:image\/jpeg;base64,|https:\/\/covers\.openlibrary\.org\/|https:\/\/books\.google\.com\/books\/content\?)/.test(b.cover) ? b.cover : '',
       added: +b.added || Date.now(), mod: +b.mod || 0, deleted: !!b.deleted
     };
     return n.id && (n.isbn || n.title || n.deleted) ? n : null;
@@ -527,7 +532,7 @@
         store('kochbuch-faecher', JSON.stringify(shelfSet));
       }
       await save(r.changed);
-      $('backupMsg').textContent = `Import fertig: ${r.added} neu, ${r.updated} aktualisiert.`;
+      $('backupMsg').textContent = `Import fertig: ${r.added} neu, ${r.updated} aktualisiert. ${photoCount()}`;
       retry();
     } catch (err) { console.error(err); $('backupMsg').textContent = 'Das ist keine gültige Sicherungsdatei.'; }
     e.target.value = '';

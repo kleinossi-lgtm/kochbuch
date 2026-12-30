@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.9 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
+// Kochbuch-Verzeichnis v1.10 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
 (function (g) {
   'use strict';
   const clean = s => String(s || '').toUpperCase().replace(/[^0-9X]/g, '');
@@ -65,21 +65,37 @@
     }).filter(b => b.title);
   }
 
-  // Zusammenführen: je ISBN (sonst je ID) gewinnt der neuere Stand; gelöschte bleiben gelöscht
-  const keyOf = b => b.isbn || b.id;
+  // Zusammenführen: erst gleiche ID, sonst gleiche ISBN. Angaben: der neuere Stand gewinnt.
+  // Eigene Fotos gehen nie verloren, auch wenn ihr Eintrag der ältere ist. Gelöschte bleiben gelöscht.
+  const ownPhoto = b => String(b.cover || '').startsWith('data:');
+  const pickCover = (first, second) => ownPhoto(first) ? first.cover : ownPhoto(second) ? second.cover : first.cover || second.cover || '';
   function merge(local, incoming) {
-    const map = new Map(local.map(b => [keyOf(b), b]));
-    const changed = [];
+    const byId = new Map(), byIsbn = new Map();
+    const remember = b => {
+      byId.set(b.id, b);
+      const same = b.isbn && byIsbn.get(b.isbn);
+      if (b.isbn && (!same || same.id === b.id || same.deleted)) byIsbn.set(b.isbn, b);
+    };
+    local.forEach(remember);
+    // Alte Löschvermerke zu einer ISBN, die in derselben Datei noch als Buch steht, nicht anwenden
+    const alive = new Set(incoming.filter(b => !b.deleted && b.isbn).map(b => b.isbn));
+    const changed = new Map();
     let added = 0, updated = 0;
     for (const b of incoming) {
-      const old = map.get(keyOf(b));
-      if (!old) { map.set(keyOf(b), b); changed.push(b); if (!b.deleted) added++; }
+      if (b.deleted && !byId.has(b.id) && alive.has(b.isbn)) continue;
+      const old = byId.get(b.id) || (b.isbn ? byIsbn.get(b.isbn) : undefined);
+      let n;
+      if (!old) { n = b; if (!b.deleted) added++; }
       else if ((b.mod || 0) > (old.mod || 0)) {
-        const n = { ...b, id: old.id, cover: b.cover || old.cover };
-        map.set(keyOf(b), n); changed.push(n); updated++;
-      }
+        n = { ...b, id: old.id, cover: b.deleted ? '' : pickCover(b, old) };
+        updated++;
+      } else if (!b.deleted && !old.deleted && pickCover(old, b) !== (old.cover || '')) {
+        n = { ...old, cover: pickCover(old, b) };
+        updated++;
+      } else continue;
+      remember(n); changed.set(n.id, n);
     }
-    return { changed, added, updated };
+    return { changed: [...changed.values()], added, updated };
   }
 
   // ---- Excel (.xlsx) ohne Fremdbibliothek: ZIP ohne Kompression ----

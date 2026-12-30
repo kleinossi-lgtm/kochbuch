@@ -1,5 +1,5 @@
-// Kochbuch-Verzeichnis v1.9 – Offline-Betrieb
-const APP = 'kochbuch-app-v1.9', VENDOR = 'kochbuch-vendor-tess7';
+// Kochbuch-Verzeichnis v1.10 – Offline-Betrieb
+const APP = 'kochbuch-app-v1.10', VENDOR = 'kochbuch-vendor-tess7';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'lib.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'vendor/tesseract.min.js', 'vendor/worker.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
