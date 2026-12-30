@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.10 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
+// Kochbuch-Verzeichnis v1.11 – Logik ohne Oberfläche (ISBN, DNB-Daten, Excel, Zusammenführen)
 (function (g) {
   'use strict';
   const clean = s => String(s || '').toUpperCase().replace(/[^0-9X]/g, '');
@@ -69,6 +69,15 @@
   // Eigene Fotos gehen nie verloren, auch wenn ihr Eintrag der ältere ist. Gelöschte bleiben gelöscht.
   const ownPhoto = b => String(b.cover || '').startsWith('data:');
   const pickCover = (first, second) => ownPhoto(first) ? first.cover : ownPhoto(second) ? second.cover : first.cover || second.cover || '';
+  const TEXT = ['title', 'subtitle', 'author', 'publisher', 'year', 'location'];
+  // Ein noch unvollständiger Eintrag überschreibt nie die Angaben eines fertigen zur selben ISBN
+  function fill(winner, loser) {
+    if (winner.deleted || loser.deleted || winner.status === 'ok' || loser.status !== 'ok' ||
+      (winner.isbn && winner.isbn !== loser.isbn)) return winner;
+    const n = { ...winner, isbn: loser.isbn, status: 'ok' };
+    for (const k of TEXT) if (loser[k]) n[k] = loser[k];
+    return n;
+  }
   function merge(local, incoming) {
     const byId = new Map(), byIsbn = new Map();
     const remember = b => {
@@ -87,12 +96,16 @@
       let n;
       if (!old) { n = b; if (!b.deleted) added++; }
       else if ((b.mod || 0) > (old.mod || 0)) {
-        n = { ...b, id: old.id, cover: b.deleted ? '' : pickCover(b, old) };
+        n = fill({ ...b, id: old.id, cover: b.deleted ? '' : pickCover(b, old) }, old);
         updated++;
-      } else if (!b.deleted && !old.deleted && pickCover(old, b) !== (old.cover || '')) {
-        n = { ...old, cover: pickCover(old, b) };
+      } else {
+        if (b.deleted || old.deleted) continue;
+        n = fill(old, b);
+        const cover = pickCover(old, b);
+        if (n === old && cover === (old.cover || '')) continue;
+        n = { ...n, cover };
         updated++;
-      } else continue;
+      }
       remember(n); changed.set(n.id, n);
     }
     return { changed: [...changed.values()], added, updated };

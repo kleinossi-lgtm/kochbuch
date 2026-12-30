@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.10 – Prüfskript: node pruefen.js (nur erfundene Daten)
+// Kochbuch-Verzeichnis v1.11 – Prüfskript: node pruefen.js (nur erfundene Daten)
 const assert = require('assert'), fs = require('fs'), L = require('./lib.js');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 t('ISBN-10 wird zu ISBN-13 und zurück', () => {
@@ -41,6 +41,19 @@ t('eigene Fotos bleiben beim Import erhalten', () => {
   // alter Löschvermerk und lebendes Buch mit gleicher ISBN in einer Datei
   r = L.merge([], [{ id: '0', isbn, mod: 99, deleted: true, cover: '' }, handy]);
   assert.deepStrictEqual(r.changed.map(b => b.id), ['1']);
+});
+t('leere neuere Einträge verdrängen keine Korrekturen', () => {
+  const isbn = '9780306406157';
+  const leer = { id: '1', isbn, mod: 9, status: 'missing', title: '', author: '', location: '', cover: '' };
+  const gut = { id: '1', isbn, mod: 5, status: 'ok', title: 'Korrigiert', author: 'Muster', location: 'A1', cover: '' };
+  for (const [lokal, datei] of [[leer, gut], [gut, leer]]) {
+    const r = L.merge([lokal], [datei]);
+    const e = r.changed[0] || lokal;
+    assert.deepStrictEqual([e.title, e.author, e.location, e.status], ['Korrigiert', 'Muster', 'A1', 'ok']);
+  }
+  assert.strictEqual(L.merge([gut], [gut]).changed.length, 0);
+  // neu eingetragene ISBN (noch ohne Treffer) holt nicht die Daten der alten zurück
+  assert.strictEqual(L.merge([{ ...leer, isbn: '9783123456787' }], [gut]).changed.length, 0);
 });
 t('Excel-Datei ist ein ZIP mit ISBN als Text', () => {
   const x = Buffer.from(L.xlsx(L.excelRows([{ title: 'Suppen & <Eintöpfe>', isbn: '9780306406157' }]), [1, 1, 1, 1, 1, 1, 1, 1, 1]));

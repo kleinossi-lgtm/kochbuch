@@ -1,4 +1,4 @@
-// Kochbuch-Verzeichnis v1.10 – Oberfläche, Kamera, Speicher, Online-Suche
+// Kochbuch-Verzeichnis v1.11 – Oberfläche, Kamera, Speicher, Online-Suche
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -134,7 +134,9 @@
   async function patch(id, values) {
     const b = books.get(id);
     if (!b || b.deleted) return;
-    const n = { ...b, ...values, mod: Date.now() };
+    if (Object.keys(values).every(k => b[k] === values[k])) return;
+    // Automatische Suchen ändern „mod“ nicht: das steht nur für eigene Änderungen
+    const n = { ...b, ...values };
     await save([n]); // zeichnet neu; das „letzte Buch“ bleibt, wie es ist
   }
   const retry = () => active().filter(b => b.isbn && b.status !== 'ok').forEach(b => enqueue(b.id));
@@ -496,14 +498,14 @@
   const stamp = () => new Date().toLocaleDateString('sv-SE');
   $('xlsxBtn').addEventListener('click', () => {
     const list = active().sort((a, b) => a.title.localeCompare(b.title, 'de'));
-    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.10_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    download(Lib.xlsx(Lib.excelRows(list), [45, 35, 28, 24, 7, 20, 16, 13, 12]), `Kochbuecher_v1.11_${stamp()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   });
   const photoCount = () => {
     const n = active().filter(b => b.cover.startsWith('data:')).length;
     return `Eigene Fotos in der Liste: ${n}.`;
   };
   $('exportBtn').addEventListener('click', () => {
-    download(JSON.stringify({ app: 'kochbuecher', version: '1.10', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.10_${stamp()}.json`, 'application/json');
+    download(JSON.stringify({ app: 'kochbuecher', version: '1.11', books: [...books.values()], shelves: shelfSet }), `Kochbuecher_Sicherung_v1.11_${stamp()}.json`, 'application/json');
     try { localStorage.setItem('kochbuch-export', String(Date.now())); } catch (e) { /* dann erinnert die App weiter */ }
     remind();
     $('backupMsg').textContent = `Sicherungsdatei mit ${active().length} Büchern erstellt. ${photoCount()}`;
